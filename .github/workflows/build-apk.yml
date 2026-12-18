@@ -17,23 +17,27 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install Buildozer and dependencies
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages and Buildozer
         run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-33" "build-tools;33.0.2"
           sudo apt-get update
           sudo apt-get install -y git zip unzip openjdk-17-jdk autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libncurses-dev cmake libffi-dev libssl-dev lld
           pip install --upgrade buildozer cython virtualenv
 
-      - name: Pre-accept SDK licenses and install build-tools
-        run: |
-          yes | buildozer android update || true
-          SDKMANAGER=$(find ~/.buildozer -name "sdkmanager" | head -n 1)
-          if [ -n "$SDKMANAGER" ]; then
-            yes | "$SDKMANAGER" --licenses
-            "$SDKMANAGER" "build-tools;33.0.2" "platforms;android-33"
-          fi
-
       - name: Build APK with Buildozer
-        run: buildozer -v android debug
+        env:
+          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
+        run: |
+          sed -i "s|# android.sdk_path =|android.sdk_path = $ANDROID_SDK_ROOT|g" buildozer.spec
+          if ! grep -q "android.sdk_path" buildozer.spec; then
+            echo "android.sdk_path = $ANDROID_SDK_ROOT" >> buildozer.spec
+          fi
+          buildozer -v android debug
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
