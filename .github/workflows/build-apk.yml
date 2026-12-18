@@ -17,26 +17,25 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK packages and Buildozer
+      - name: Install Buildozer and dependencies
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager "platform-tools" "platforms;android-33" "build-tools;33.0.2"
           sudo apt-get update
           sudo apt-get install -y git zip unzip openjdk-17-jdk autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libncurses-dev cmake libffi-dev libssl-dev lld
           pip install --upgrade buildozer cython virtualenv
 
-      - name: Build APK with Buildozer
-        env:
-          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
+      - name: Configure Pre-installed Android SDK & Build APK
         run: |
-          sed -i "s|# android.sdk_path =|android.sdk_path = $ANDROID_SDK_ROOT|g" buildozer.spec
-          if ! grep -q "android.sdk_path" buildozer.spec; then
-            echo "android.sdk_path = $ANDROID_SDK_ROOT" >> buildozer.spec
+          SDK_DIR="/usr/local/lib/android/sdk"
+          SDKMAN="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -f "$SDKMAN" ]; then
+            SDKMAN=$(find "$SDK_DIR/cmdline-tools" -name "sdkmanager" | head -n 1)
           fi
+          yes | "$SDKMAN" --licenses || true
+          "$SDKMAN" "build-tools;33.0.2" "platforms;android-33"
+          sed -i '/android.sdk_path/d' buildozer.spec
+          sed -i '/android.skip_update/d' buildozer.spec
+          echo "android.sdk_path = $SDK_DIR" >> buildozer.spec
+          echo "android.skip_update = True" >> buildozer.spec
           buildozer -v android debug
 
       - name: Upload APK artifact
