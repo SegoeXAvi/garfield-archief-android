@@ -23,6 +23,15 @@ jobs:
           sudo apt-get install -y git zip unzip openjdk-17-jdk autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libncurses-dev cmake libffi-dev libssl-dev lld
           pip install --upgrade buildozer cython virtualenv
 
+      - name: Pre-accept SDK licenses and install build-tools
+        run: |
+          yes | buildozer android update || true
+          SDKMANAGER=$(find ~/.buildozer -name "sdkmanager" | head -n 1)
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses
+            "$SDKMANAGER" "build-tools;33.0.2" "platforms;android-33"
+          fi
+
       - name: Build APK with Buildozer
         run: buildozer -v android debug
 
